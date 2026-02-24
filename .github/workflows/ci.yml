@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint with ruff
+        run: |
+          ruff check omnibus_rag/
+
+      - name: Run tests
+        run: |
+          pytest tests/ -v --tb=short --cov=omnibus_rag --cov-report=term-missing
+
+      - name: Check import structure
+        run: |
+          python -c "
+          from omnibus_rag import __version__
+          from omnibus_rag.retrieval import SearchResult, BaseRetriever
+          from omnibus_rag.confidence import ConfidenceScore, ConfidenceScorer, RefusalGate
+          from omnibus_rag.grounding import BaseLLMClient, GroundingVerifier
+          from omnibus_rag.knowledge_graph import LegalKnowledgeGraph
+          from omnibus_rag.eval import compute_mrr, compute_ndcg, compute_recall_at_k
+          print(f'omnibus-rag v{__version__} — all imports OK')
+          "

@@ -1,0 +1,82 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnibus-rag"
+version = "0.1.0"
+description = "Production-grade RAG components extracted from Omnibus Legal Compass — hybrid retrieval, confidence scoring, grounding verification, and knowledge graphs for Indonesian legal AI."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [
+    {name = "Vasco Yudha Nodyatama Sera", email = "vasco@omnibus-rag.dev"},
+]
+keywords = [
+    "rag",
+    "retrieval-augmented-generation",
+    "legal-ai",
+    "indonesian-law",
+    "hybrid-search",
+    "knowledge-graph",
+    "confidence-scoring",
+    "grounding-verification",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: Linguistic",
+    "Typing :: Typed",
+]
+
+dependencies = [
+    "numpy>=1.24",
+    "networkx>=3.0",
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+embeddings = [
+    "sentence-transformers>=2.2",
+    "torch>=2.0",
+]
+qdrant = [
+    "qdrant-client>=1.7",
+]
+nvidia = [
+    "openai>=1.0",
+]
+all = [
+    "omnibus-rag[embeddings,qdrant,nvidia]",
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "ruff>=0.3",
+]
+
+[project.urls]
+Homepage = "https://github.com/vaskoyudha/omnibus-rag"
+Repository = "https://github.com/vaskoyudha/omnibus-rag"
+Issues = "https://github.com/vaskoyudha/omnibus-rag/issues"
+
+[tool.setuptools.packages.find]
+include = ["omnibus_rag*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
