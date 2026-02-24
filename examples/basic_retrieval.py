@@ -55,7 +55,7 @@ def main() -> None:
         scores=[0.032, 0.028, 0.025, 0.020, 0.018],
         doc_type="UU",
     )
-    confidence = scorer.score(results)  # type: ignore[arg-type]
+    confidence = scorer.score(results)
     print(f"  Top score:  {confidence.top_score:.4f}")
     print(f"  Avg score:  {confidence.avg_score:.4f}")
     print(f"  Numeric:    {confidence.numeric:.4f}")
@@ -76,7 +76,7 @@ def main() -> None:
         scores=[0.004, 0.003, 0.002],
         doc_type="Permen",
     )
-    confidence = scorer.score(results)  # type: ignore[arg-type]
+    confidence = scorer.score(results)
     print(f"  Top score:  {confidence.top_score:.4f}")
     print(f"  Avg score:  {confidence.avg_score:.4f}")
     print(f"  Numeric:    {confidence.numeric:.4f}")

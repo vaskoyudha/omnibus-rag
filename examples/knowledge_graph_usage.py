@@ -1,18 +1,7 @@
 """
 Knowledge graph usage example.
-
-Builds a small graph of Indonesian legal documents:
-  UU 11/2020 (Omnibus Law)
-    └─ Bab I (Ketentuan Umum)
-        └─ Pasal 1 (Definisi)
-    └─ Pasal 33 (Sanksi Pidana)
-  PP 71/2019 (implements UU 11/2020)
-
-Demonstrates:
-- Adding Law, Chapter, and Article nodes
-- Adding edges (CONTAINS, IMPLEMENTS)
-- Querying hierarchy, related regulations, and search
-- Getting graph statistics
+Builds a small graph of Indonesian legal documents and demonstrates
+adding nodes, edges, querying hierarchy, and serialization.
 """
 
 from omnibus_rag.knowledge_graph.graph import LegalKnowledgeGraph
@@ -101,50 +90,29 @@ def main() -> None:
     hierarchy = kg.get_hierarchy("uu_11_2020")
     print(f"  Root: {hierarchy.get('title')}")
     for child in hierarchy.get("children", []):
-        child_type = child.get("node_type", "?")
-        child_label = child.get("title") or child.get("number", "?")
-        print(f"    └─ [{child_type}] {child_label}")
-        for grandchild in child.get("children", []):
-            gc_type = grandchild.get("node_type", "?")
-            gc_label = grandchild.get("number", "?")
-            print(f"        └─ [{gc_type}] Pasal {gc_label}")
+        label = child.get("title") or f"Pasal {child.get('number')}"
+        print(f"    └─ [{child.get('node_type')}] {label}")
+        for gc in child.get("children", []):
+            print(f"        └─ [{gc.get('node_type')}] Pasal {gc.get('number')}")
     print()
 
-    # ── Implementing regulations ─────────────────────────────────────
-    print("=== Regulations implementing uu_11_2020 ===")
-    impls = kg.get_implementing_regulations("uu_11_2020")
-    if impls:
-        for impl in impls:
-            print(f"  - {impl.get('id')}: {impl.get('title')}")
-    else:
-        print("  (none found)")
+    print("=== Implementing regulations ===")
+    for impl in kg.get_implementing_regulations("uu_11_2020"):
+        print(f"  - {impl.get('id')}: {impl.get('title')}")
     print()
 
-    # ── Text search ──────────────────────────────────────────────────
     print("=== Search: 'pidana' ===")
-    results = kg.search_nodes("pidana")
-    for r in results:
+    for r in kg.search_nodes("pidana"):
         print(f"  - [{r.get('node_type')}] {r.get('id')}: "
               f"{r.get('content_summary') or r.get('title')}")
-    print()
-
-    # ── Regulation list ──────────────────────────────────────────────
-    print("=== All Regulations (sorted by year desc) ===")
-    reg_list = kg.get_regulation_list(sort_by="year", sort_order="desc")
-    for reg in reg_list:
-        print(f"  - {reg.get('id')}: {reg.get('title')} "
-              f"(articles: {reg.get('article_count', 0)}, "
-              f"chapters: {reg.get('chapter_count', 0)})")
 
     # ── Serialization round-trip ─────────────────────────────────────
     print()
-    print("=== Serialization Round-Trip ===")
     data = kg.to_dict()
-    print(f"  Serialized {len(data['nodes'])} nodes, {len(data['edges'])} edges")
+    print(f"Serialized {len(data['nodes'])} nodes, {len(data['edges'])} edges")
     kg2 = LegalKnowledgeGraph.from_dict(data)
     stats2 = kg2.get_stats()
-    print(f"  Restored graph: {stats2['total_nodes']} nodes, "
-          f"{stats2['total_edges']} edges")
+    print(f"Restored: {stats2['total_nodes']} nodes, {stats2['total_edges']} edges")
 
 
 if __name__ == "__main__":

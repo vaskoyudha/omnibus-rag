@@ -1,9 +1,6 @@
 """Tests for omnibus_rag.eval — metric functions, dataset, and evaluator."""
 
 import json
-import math
-import tempfile
-from pathlib import Path
 
 import pytest
 
@@ -14,38 +11,39 @@ from omnibus_rag.eval.metrics import (
     compute_reciprocal_rank,
 )
 from omnibus_rag.eval.dataset import JsonGoldenDataset, QAPair
-from omnibus_rag.eval.evaluator import RetrievalEvaluator, EvalReport, QueryResult
+from omnibus_rag.eval.evaluator import RetrievalEvaluator, EvalReport
 
 
 # ── compute_ndcg ─────────────────────────────────────────────────────────
 
 
 class TestComputeNDCG:
-    def test_perfect_ranking(self):
-        # Relevant doc at rank 1 — should be 1.0
-        assert compute_ndcg([1, 0, 0, 0], k=4) == 1.0
+    def test_perfect_ranking_k5(self):
+        """NDCG@5 == 1.0 when the only relevant doc is at rank 1."""
+        assert compute_ndcg([1, 0, 0, 0, 0], k=5) == 1.0
 
-    def test_no_relevant_docs(self):
-        assert compute_ndcg([0, 0, 0, 0], k=4) == 0.0
+    def test_no_relevant_docs_k5(self):
+        """NDCG@5 == 0.0 when no documents are relevant."""
+        assert compute_ndcg([0, 0, 0, 0, 0], k=5) == 0.0
+
+    def test_imperfect_ranking_k5(self):
+        """NDCG@5 is between 0 and 1 when relevant doc is not at rank 1."""
+        score = compute_ndcg([0, 1, 0, 0, 0], k=5)
+        assert 0.0 < score < 1.0
 
     def test_all_relevant(self):
-        assert compute_ndcg([1, 1, 1, 1], k=4) == 1.0
-
-    def test_imperfect_ranking(self):
-        # Relevant at rank 2 only — should be < 1.0
-        ndcg = compute_ndcg([0, 1, 0, 0], k=4)
-        assert 0.0 < ndcg < 1.0
+        """NDCG@5 == 1.0 when all docs are relevant (ideal == actual)."""
+        assert compute_ndcg([1, 1, 1, 1, 1], k=5) == 1.0
 
     def test_k_truncation(self):
-        # Only look at first 2 — relevant doc at rank 3 shouldn't count
-        ndcg = compute_ndcg([0, 0, 1, 0], k=2)
-        assert ndcg == 0.0
+        """NDCG respects the k parameter — ignores docs beyond k."""
+        score = compute_ndcg([0, 0, 0, 0, 0, 1], k=5)
+        assert score == 0.0
 
     def test_empty_list(self):
         assert compute_ndcg([], k=5) == 0.0
 
     def test_k_larger_than_list(self):
-        # Should handle gracefully
         ndcg = compute_ndcg([1, 0], k=10)
         assert ndcg == 1.0
 
@@ -58,10 +56,15 @@ class TestComputeReciprocalRank:
         assert compute_reciprocal_rank([1, 0, 0]) == 1.0
 
     def test_second_rank(self):
+        """RR == 0.5 when first relevant doc is at rank 2."""
         assert compute_reciprocal_rank([0, 1, 0]) == 0.5
 
     def test_no_relevant(self):
+        """RR == 0.0 when no docs are relevant."""
         assert compute_reciprocal_rank([0, 0, 0]) == 0.0
+
+    def test_third_rank(self):
+        assert compute_reciprocal_rank([0, 0, 1]) == pytest.approx(1.0 / 3.0)
 
     def test_empty(self):
         assert compute_reciprocal_rank([]) == 0.0
@@ -71,16 +74,16 @@ class TestComputeReciprocalRank:
 
 
 class TestComputeMRR:
-    def test_basic(self):
-        # Three queries: rank 1, rank 2, miss
-        mrr = compute_mrr([1.0, 0.5, 0.0])
-        assert abs(mrr - 0.5) < 1e-9
-
-    def test_all_rank_one(self):
-        assert compute_mrr([1.0, 1.0, 1.0]) == 1.0
+    def test_mixed_values(self):
+        """MRR of [1.0, 0.5, 0.0] == 0.5."""
+        assert compute_mrr([1.0, 0.5, 0.0]) == pytest.approx(0.5, rel=1e-3)
 
     def test_empty(self):
+        """MRR == 0.0 for an empty list."""
         assert compute_mrr([]) == 0.0
+
+    def test_all_perfect(self):
+        assert compute_mrr([1.0, 1.0, 1.0]) == pytest.approx(1.0)
 
     def test_single(self):
         assert compute_mrr([0.333]) == pytest.approx(0.333)
@@ -90,20 +93,25 @@ class TestComputeMRR:
 
 
 class TestComputeRecallAtK:
-    def test_hit_at_rank_1(self):
-        assert compute_recall_at_k([1, 0, 0], k=1) == 1.0
-
-    def test_miss_at_rank_1(self):
+    def test_miss_at_k1(self):
+        """Recall@1 == 0.0 when first doc is not relevant."""
         assert compute_recall_at_k([0, 1, 0], k=1) == 0.0
 
-    def test_hit_within_k(self):
-        assert compute_recall_at_k([0, 0, 1, 0], k=3) == 1.0
+    def test_hit_at_k2(self):
+        """Recall@2 == 1.0 when a relevant doc appears within top 2."""
+        assert compute_recall_at_k([0, 1, 0], k=2) == 1.0
+
+    def test_hit_at_first(self):
+        assert compute_recall_at_k([1, 0, 0], k=1) == 1.0
+
+    def test_no_relevant(self):
+        assert compute_recall_at_k([0, 0, 0, 0, 0], k=5) == 0.0
 
     def test_empty(self):
         assert compute_recall_at_k([], k=5) == 0.0
 
-    def test_no_relevant(self):
-        assert compute_recall_at_k([0, 0, 0], k=3) == 0.0
+    def test_k_beyond_list_length(self):
+        assert compute_recall_at_k([0, 1, 0], k=10) == 1.0
 
 
 # ── QAPair ───────────────────────────────────────────────────────────────
@@ -162,7 +170,7 @@ class TestJsonGoldenDataset:
             QAPair(question="Q2", expected_regulations=["R2"]),
         ]
         ds = JsonGoldenDataset(pairs=pairs)
-        collected = [p for p in ds]
+        collected = list(ds)
         assert len(collected) == 2
 
 
@@ -175,7 +183,7 @@ class TestRetrievalEvaluator:
 
         class FakeRetriever:
             def hybrid_search(self, query: str, top_k: int = 10):
-                # Always returns one relevant citation at rank 2
+                # Returns relevant citation at rank 2
                 return [
                     type("R", (), {"citation": "PP 5/2021"})(),
                     type("R", (), {"citation": "UU 40/2007"})(),
@@ -226,3 +234,5 @@ class TestRetrievalEvaluator:
         d = report.to_dict()
         assert "mrr" in d
         assert "model_name" in d
+        assert "recall_at" in d
+        assert "ndcg_at" in d
